@@ -1825,10 +1825,10 @@ function viewUsuarios() {
   const meId = AUTH.me && AUTH.me.id;
   const lst = S.acesso.filter(x => x.ativo !== false).sort((a, b) => (b.dono ? 1 : 0) - (a.dono ? 1 : 0) || (a.papel === 'admin' ? 0 : 1) - (b.papel === 'admin' ? 0 : 1) || String(a.criadoEm).localeCompare(String(b.criadoEm)));
   const peds = S.pedidos.filter(p => !lst.some(x => x.id === p.id));
-  const linha = u => `<div class="row us-row" data-uid="${esc(u.id)}"><img class="us-av" alt="" data-uav>
+  const linha = u => `<div class="row us-row" data-uid="${esc(u.id)}">${u.foto ? avatarTec({ nome: u.nome || u.email || '?', foto: u.foto }, 'sm') : '<img class="us-av" alt="" data-uav>'}
     <div class="row-main"><div class="row-t"><span class="tx" data-unome>…</span>${u.dono ? '<span class="pill p-ok">Dono</span>' : ''}${u.id === meId ? '<span class="pill p-mute">Você</span>' : ''}</div>
       <div class="row-s"><span data-umail></span>${PAPEL[u.papel] ? ` · ${PAPEL[u.papel]}` : ''}</div></div>
-    ${u.dono || u.id === meId ? '' : `<div class="row-acts"><button class="btn sm" data-act="us-papel" data-id="${esc(u.id)}">${u.papel === 'admin' ? 'Tornar membro' : 'Tornar administrador'}</button><button class="btn sm ghost danger" data-act="us-rm" data-id="${esc(u.id)}" aria-label="Remover acesso">${ic('trash')}</button></div>`}</div>`;
+    <div class="row-acts"><button class="btn sm ghost" data-act="us-foto" data-id="${esc(u.id)}" aria-label="${u.foto ? 'Trocar foto' : 'Adicionar foto'}" title="${u.foto ? 'Trocar foto' : 'Adicionar foto'}">${ic('camera')}</button>${u.dono || u.id === meId ? '' : `<button class="btn sm" data-act="us-papel" data-id="${esc(u.id)}">${u.papel === 'admin' ? 'Tornar membro' : 'Tornar administrador'}</button><button class="btn sm ghost danger" data-act="us-rm" data-id="${esc(u.id)}" aria-label="Remover acesso">${ic('trash')}</button>`}</div></div>`;
   const linhaPed = p => `<div class="row us-row" data-uid="${esc(p.id)}"><img class="us-av" alt="" data-uav>
     <div class="row-main"><div class="row-t"><span class="tx" data-unome>…</span></div><div class="row-s"><span data-umail></span> · pediu ${fmtDT(p.criadoEm)}</div></div>
     <div class="row-acts"><button class="btn sm primary" data-act="us-liberar" data-id="${esc(p.id)}">${ic('check')} Liberar</button><button class="btn sm ghost" data-act="us-recusar" data-id="${esc(p.id)}">Recusar</button></div></div>`;
@@ -1846,7 +1846,7 @@ function viewUsuarios() {
       const ids = [...lst, ...peds].map(x => x.id);
       if (ids.length) {
         const ps = await u.profiles(ids);
-        $$('#view [data-uid]').forEach(r => { const p = ps[r.dataset.uid]; if (!p) return; const reg = S.acesso.find(x => x.id === r.dataset.uid) || {}; if (!p.name && reg.nome) p.name = reg.nome; if (!p.email && reg.email) p.email = reg.email; $('[data-unome]', r).textContent = p.name || 'Pessoa sem nome visível'; $('[data-umail]', r).textContent = p.email || 'e-mail não visível'; if (p.avatarUrl) $('[data-uav]', r).src = p.avatarUrl; else $('[data-uav]', r).style.visibility = 'hidden'; });
+        $$('#view [data-uid]').forEach(r => { const p = ps[r.dataset.uid]; if (!p) return; const reg = S.acesso.find(x => x.id === r.dataset.uid) || {}; if (!p.name && reg.nome) p.name = reg.nome; if (!p.email && reg.email) p.email = reg.email; $('[data-unome]', r).textContent = p.name || 'Pessoa sem nome visível'; $('[data-umail]', r).textContent = p.email || 'e-mail não visível'; const av = $('[data-uav]', r); if (av) { if (p.avatarUrl) av.src = p.avatarUrl; else av.outerHTML = avatarTec({ nome: p.name || p.email || '?' }, 'sm'); } });
       }
       const inp = $('#us-busca'), res = $('#us-res'); if (!inp) return;
       const desenhar = hits => {
@@ -1914,6 +1914,20 @@ Object.assign(ACT_EXTRA, {
   'conta-senha': async () => { try { await window.claude.trocarSenha(); toast('Enviamos um link para o seu e-mail para criar a nova senha.'); } catch { toast('Não foi possível enviar o link agora.', 'bad'); } },
   importar: () => importarBackup(),
   'us-recusar': async el => { if (await confirmar({ titulo: 'Recusar este pedido?', texto: 'A pessoa continua sem acesso e pode pedir de novo.', ok: 'Recusar', perigo: true })) { await remover('pedidos', el.dataset.id); toast('Pedido recusado'); } },
+  'us-foto': el => {
+    const u = S.acesso.find(x => x.id === el.dataset.id); if (!u) return;
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      toast('Enviando a foto…');
+      try {
+        const foto = await subirFoto(f, 600);
+        await salvar('acesso', { ...(S.acesso.find(x => x.id === u.id) || u), foto: limpaFoto(foto) });
+        toast('Foto salva');
+      } catch (e) { toast(e && e.message ? e.message : 'Não foi possível enviar a foto.', 'bad'); }
+    };
+    inp.click();
+  },
   'us-papel': async el => { const u = S.acesso.find(x => x.id === el.dataset.id); if (u) { await salvar('acesso', { ...u, papel: u.papel === 'admin' ? 'membro' : 'admin' }); toast('Permissão alterada'); } },
   'us-rm': async el => { if (await confirmar({ titulo: 'Remover o acesso desta pessoa?', texto: EXTERNO ? 'Ela perde o acesso na hora e passa a ver a tela de acesso restrito.' : 'Ela passa a ver a tela de acesso restrito. Para bloquear de vez, remova também o convite no botão Compartilhar do claude.ai.', ok: 'Remover', perigo: true })) { await remover('acesso', el.dataset.id); toast('Acesso removido'); } },
 });
@@ -1934,7 +1948,7 @@ function renderNav() {
   s.className = 'sync ' + (S.mode === 'online' ? 'on' : S.mode === 'local' ? 'off' : '');
   s.querySelector('span').textContent = S.mode === 'online' ? 'Dados sincronizados' : S.mode === 'local' ? 'Sem salvamento' : 'Conectando…';
   const quem = $('#rail-user');
-  if (quem) { const me = AUTH.me; quem.hidden = !(me && (me.name || me.email)); if (me) { const im = $('img', quem); im.hidden = !me.avatarUrl; if (me.avatarUrl) im.src = me.avatarUrl; $('span', quem).textContent = (me.name || me.email || '') + (AUTH.admin ? ' · admin' : ''); } }
+  if (quem) { const me = AUTH.me; quem.hidden = !(me && (me.name || me.email)); if (me) { const im = $('img', quem), reg = S.acesso.find(x => x.id === me.id), src = reg && reg.foto ? fotoSrc(reg.foto) : me.avatarUrl; im.hidden = !src; if (src && im.getAttribute('src') !== src) im.src = src; $('span', quem).textContent = (me.name || me.email || '') + (AUTH.admin ? ' · admin' : ''); } }
 }
 function render() {
   if (!gate()) return;
