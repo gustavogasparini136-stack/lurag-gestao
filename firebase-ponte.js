@@ -115,7 +115,7 @@ const msgErro = e => ERROS[e && e.code] || (e && e.message) || 'Algo deu errado.
   let verificacaoEnviada = false;
   async function telaVerificarEmail(user) {
     if (!verificacaoEnviada) { verificacaoEnviada = true; try { await fb.sendEmailVerification(user); } catch (e) { console.warn(e); } }
-    const f = mostrar(`<h1>Confirme o seu e-mail</h1><p>Enviamos um link para <b>${esc(user.email)}</b>. Abra o e-mail (veja também o spam), toque no link e volte aqui.</p>
+    const f = mostrar(`<h1>Confirme o seu e-mail</h1><p>Enviamos um link de confirmação para:<br><b>${esc(user.email)}</b></p><p>Abra o e-mail (veja também o spam), toque no link e volte aqui.</p>
       <button class="btn primary" type="submit">Já confirmei</button>
       <button class="lg-link" type="button" id="lg-reenv">Reenviar o e-mail</button>
       <button class="lg-link" type="button" id="lg-sair">Sair</button>`);
