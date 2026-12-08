@@ -149,8 +149,16 @@ const msgErro = e => ERROS[e && e.code] || (e && e.message) || 'Algo deu errado.
       <button class="btn primary" type="submit">Ativar</button>
       <button class="lg-link" type="button" id="lg-sair">Sair</button>`);
     const qr = f.querySelector('#lg-qr');
-    if (qr && window.QRCode) new window.QRCode(qr, { text: url, width: 190, height: 190, correctLevel: window.QRCode.CorrectLevel.M });
-    else if (qr) qr.outerHTML = '<p>Digite a chave abaixo no app (toque em + e Inserir chave).</p>';
+    // QR com texto só ASCII e curto (a biblioteca de QR falha com acentos, ex.: "Gestão")
+    const urlQr = 'otpauth://totp/LURAG:' + encodeURIComponent(user.email) + '?secret=' + secret.secretKey + '&issuer=LURAG&algorithm=SHA1&digits=6&period=30';
+    let qrOk = false;
+    if (qr && window.QRCode) {
+      for (const nivel of ['M', 'L']) {
+        try { qr.innerHTML = ''; new window.QRCode(qr, { text: urlQr, width: 190, height: 190, correctLevel: window.QRCode.CorrectLevel[nivel] }); qrOk = true; break; }
+        catch (e) { console.warn('QR', nivel, e); }
+      }
+    }
+    if (qr && !qrOk) qr.outerHTML = '<p>Digite a chave abaixo no app (toque em + e Inserir chave).</p>';
     const inp = f.querySelector('#lg-cod');
     inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); };
     f.onsubmit = async ev => {
